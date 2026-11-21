@@ -330,4 +330,13 @@ public class TemplateTests
         Assert.Equal("❤ 97 bpm (60-130)", TextTemplate.Fill("❤ {bpm} bpm ({min}-{max})", snap));
         Assert.Equal("in VRChat", TextTemplate.Fill("{game}", snap, "in VRChat"));
     }
+
+    [Fact]
+    public void Fills_slash_placeholders_case_insensitively()
+    {
+        var snap = new HeartSnapshot(SignalStatus.Live, 97, 96, 60, 130, 5, DateTime.UtcNow, "w", 1, false);
+        Assert.Equal("Heart: 97 (low 60, high 130)", TextTemplate.Fill("Heart: /heartrate (low /min, high /max)", snap));
+        Assert.Equal("97 bpm in VRChat", TextTemplate.Fill("/HeartRate bpm /game", snap, "in VRChat"));
+        Assert.Equal("no placeholders", TextTemplate.Fill("no placeholders", snap));
+    }
 }

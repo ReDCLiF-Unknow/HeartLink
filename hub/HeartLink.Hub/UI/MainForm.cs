@@ -17,6 +17,9 @@ sealed class MainForm : Form
     readonly Label _pairNote = new() { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Font = Theme.Font(9), Height = 20 };
     readonly Button _devicesButton = Theme.MakeButton("Paired watches");
     readonly BpmGraph _graph = new() { Dock = DockStyle.Top };
+    readonly TextBox _chatText = new() { BorderStyle = BorderStyle.FixedSingle, BackColor = Theme.Button, ForeColor = Theme.Text, Font = Theme.Font(11), MaxLength = 144 };
+    readonly Label _chatPreview = new() { AutoSize = false, AutoEllipsis = true, ForeColor = Theme.Muted, Font = Theme.Font(9), Height = 20 };
+    readonly System.Windows.Forms.Timer _chatSave = new() { Interval = 600 };
     readonly NotifyIcon _tray = new();
     readonly ToolTip _tips = new();
     readonly System.Windows.Forms.Timer _uiTimer = new() { Interval = 33 };
@@ -40,8 +43,8 @@ sealed class MainForm : Form
         AutoScaleDimensions = new SizeF(96f, 96f);
         AutoScaleMode = AutoScaleMode.Dpi;
         FormBorderStyle = FormBorderStyle.Sizable;
-        MinimumSize = new Size(460, 570);
-        ClientSize = new Size(500, 668);
+        MinimumSize = new Size(460, 660);
+        ClientSize = new Size(500, 760);
         StartPosition = FormStartPosition.CenterScreen;
 
         var setup = Theme.MakeButton("Set up");
@@ -101,6 +104,24 @@ sealed class MainForm : Form
         _devicesButton.SizeChanged += (_, _) => _layoutPair();
         pair.Paint += (_, e) => { using var pen = new Pen(Theme.CardBorder); e.Graphics.DrawRectangle(pen, 0, 0, pair.Width - 1, pair.Height - 1); };
 
+        // Chatbox text card: type the text, /heartrate /min /max are filled in live.
+        var chat = new Panel { Dock = DockStyle.Top, Height = 88, BackColor = Theme.Card };
+        var chatTitle = new Label { Text = "Chatbox text", Font = Theme.Font(10, FontStyle.Bold), ForeColor = Theme.Text, AutoSize = true, Location = new Point(14, 9) };
+        var chatHelp = new Label { Text = TextTemplate.Help, Font = Theme.Font(8.5f), ForeColor = Theme.Muted, AutoSize = true, Location = new Point(120, 11) };
+        _chatText.Location = new Point(14, 33);
+        _chatPreview.Location = new Point(14, 62);
+        chat.Controls.AddRange([chatTitle, chatHelp, _chatText, _chatPreview]);
+        chat.Resize += (_, _) =>
+        {
+            _chatText.Width = chat.Width - 28;
+            _chatPreview.Width = chat.Width - 28;
+        };
+        chat.Paint += (_, e) => { using var pen = new Pen(Theme.CardBorder); e.Graphics.DrawRectangle(pen, 0, 0, chat.Width - 1, chat.Height - 1); };
+        _chatText.TextChanged += (_, _) => { _chatSave.Stop(); _chatSave.Start(); UpdateChatPreview(); };
+        _chatText.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; SaveChatText(); } };
+        _chatText.Leave += (_, _) => SaveChatText();
+        _chatSave.Tick += (_, _) => SaveChatText();
+
         _header.Height = 150;
         _graph.Height = 130;
 
@@ -111,6 +132,8 @@ sealed class MainForm : Form
         root.Controls.Add(Spacer(10));
         root.Controls.Add(_discordCard);
         root.Controls.Add(Spacer(8));
+        root.Controls.Add(chat);
+        root.Controls.Add(Spacer(4));
         root.Controls.Add(_vrcCard);
         root.Controls.Add(Spacer(4));
         root.Controls.Add(_header);
@@ -138,6 +161,23 @@ sealed class MainForm : Form
         var c = _engine.Config;
         _vrcCard.Toggle.Checked = c.VrcEnabled;
         _discordCard.Toggle.Checked = c.DiscordEnabled;
+        if (!_chatText.Focused && _chatText.Text != c.ChatboxFormat) _chatText.Text = c.ChatboxFormat;
+    }
+
+    void SaveChatText()
+    {
+        _chatSave.Stop();
+        if (_chatText.Text == _engine.Config.ChatboxFormat) return;
+        var text = _chatText.Text;
+        ChangeConfig(c => c.ChatboxFormat = text);
+    }
+
+    void UpdateChatPreview()
+    {
+        var s = _engine.State.Snapshot();
+        var text = TextTemplate.Fill(_chatText.Text, s);
+        var preview = s.IsLive ? $"VRChat shows: {text}" : $"VRChat shows (when live): {text}";
+        if (_chatPreview.Text != preview) _chatPreview.Text = preview;
     }
 
     void WireToggles()
@@ -199,6 +239,7 @@ sealed class MainForm : Form
 
         _vrcCard.SetStatus(_engine.Vrc.Status, Theme.For(_engine.Vrc.Health));
         _discordCard.SetStatus(_engine.Discord.Status, Theme.For(_engine.Discord.Health));
+        UpdateChatPreview();
 
         _tray.Icon = live ? _iconLive : _iconIdle;
         var tip = live ? $"HeartLink · {s.Bpm} BPM" : $"HeartLink · {s.Status switch { SignalStatus.Waiting => "waiting", SignalStatus.Lost => "signal lost", _ => "no watch" }}";
@@ -299,6 +340,7 @@ sealed class MainForm : Form
         {
             _tray.Dispose();
             _uiTimer.Dispose();
+            _chatSave.Dispose();
             _iconLive.Dispose();
             _iconIdle.Dispose();
         }

@@ -34,8 +34,8 @@ public sealed class AppConfig
     [Category("2 VRChat"), DisplayName("Chatbox on"), Description("Shows the heart rate in the chatbox above your head. Works with any avatar.")]
     public bool ChatboxEnabled { get; set; } = true;
 
-    [Category("2 VRChat"), DisplayName("Chatbox text"), Description("Placeholders: {bpm}, {min}, {max} (this session).")]
-    public string ChatboxFormat { get; set; } = "❤ {bpm} bpm";
+    [Category("2 VRChat"), DisplayName("Chatbox text"), Description("Also editable in the main window. /heartrate = live heart rate, /min and /max = lowest and highest this session.")]
+    public string ChatboxFormat { get; set; } = "❤ /heartrate bpm";
 
     [Category("2 VRChat"), DisplayName("Chatbox interval (s)"), Description("VRChat throttles the chatbox; 2 s or more is safe. Minimum 1.5.")]
     public double ChatboxIntervalSec { get; set; } = 2.0;
@@ -78,14 +78,18 @@ public sealed class AppConfig
      Description("Create a free application at discord.com/developers/applications and paste its Application ID here. Its name is what Discord shows as \"Playing ...\".")]
     public string DiscordClientId { get; set; } = "";
 
-    [Category("3 Discord"), DisplayName("Top line"), Description("Placeholders: {bpm}, {min}, {max}, {game}.")]
-    public string DiscordDetails { get; set; } = "❤ {bpm} BPM";
+    [Category("3 Discord"), DisplayName("Top line"), Description("/heartrate = live heart rate, /min, /max, /game.")]
+    public string DiscordDetails { get; set; } = "❤ /heartrate BPM";
 
-    [Category("3 Discord"), DisplayName("Second line"), Description("{game} becomes \"in VRChat\" while VRChat is running.")]
-    public string DiscordState { get; set; } = "{game}";
+    [Category("3 Discord"), DisplayName("Second line"), Description("/game becomes \"in VRChat\" while VRChat is running.")]
+    public string DiscordState { get; set; } = "/game";
 
-    [Category("3 Discord"), DisplayName("Image key"), Description("Name of an image uploaded under Rich Presence > Art Assets in your Discord application. Leave empty for none.")]
-    public string DiscordImageKey { get; set; } = "heart";
+    [Category("3 Discord"), DisplayName("Image"),
+     Description("A https:// link to a picture, or the name of an image uploaded under Rich Presence > Art Assets in your Discord application. Leave empty for none.")]
+    public string DiscordImageKey { get; set; } = DefaultDiscordImage;
+
+    /// <summary>The HeartLink heart, served from the public repository, so no upload to Discord is needed.</summary>
+    public const string DefaultDiscordImage = "https://raw.githubusercontent.com/ReDCLiF-Unknow/HeartLink/main/docs/heart.png";
 
     [Category("3 Discord"), DisplayName("Update every (s)"), Description("Discord allows about 5 updates per 20 s. Minimum 5.")]
     public int DiscordUpdateSec { get; set; } = 15;
@@ -156,6 +160,10 @@ public sealed class AppConfig
         DiscordDetails ??= "";
         DiscordState ??= "";
         DiscordImageKey ??= "";
+        if (DiscordImageKey == "heart") DiscordImageKey = DefaultDiscordImage; // old default needed an uploaded asset
+        if (ChatboxFormat == "❤ {bpm} bpm") ChatboxFormat = "❤ /heartrate bpm"; // old defaults, same output
+        if (DiscordDetails == "❤ {bpm} BPM") DiscordDetails = "❤ /heartrate BPM";
+        if (DiscordState == "{game}") DiscordState = "/game";
         DiscordClientId = (DiscordClientId ?? "").Trim();
         VrcHost = string.IsNullOrWhiteSpace(VrcHost) ? "127.0.0.1" : VrcHost.Trim();
         return this;

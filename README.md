@@ -37,7 +37,7 @@ docs/
 | Tray app, start with Windows | hub `MainForm`, `Autostart` |
 
 Some "later" items are already in: the beat trigger follows **real beat intervals (IBI)** when the watch sends them,
-the chatbox/Discord text has `{bpm}` `{min}` `{max}`, and there is a 60-second graph. Still to do: IBI on the watch
+the chatbox/Discord text has `/heartrate` `/min` `/max`, and there is a 60-second graph. Still to do: IBI on the watch
 (Samsung Health Sensor SDK), QR pairing, OBS overlay, phone relay, Discord channel bot.
 
 **Changed from the concept:** the hub does not play sound itself. The avatar plays the heartbeat, triggered by the hub's
@@ -71,7 +71,10 @@ connect. Settings and the log are in `%APPDATA%\HeartLink`.
 ### VRChat
 
 1. In VRChat: Action menu → Options → OSC → **Enabled**.
-2. The chatbox works on any avatar. For heart rate avatars and prefabs, HeartLink sends these by default (edit them in Settings → Avatar parameters):
+2. The chatbox works on any avatar. Type its text in the **Chatbox text** box in the main window:
+   `/heartrate` is the live heart rate, `/min` and `/max` the lowest and highest this session
+   (e.g. `❤ /heartrate bpm (max /max)`). The line under the box previews what VRChat shows.
+   Changes are saved as you type. For heart rate avatars and prefabs, HeartLink sends these by default (edit them in Settings → Avatar parameters):
 
 | Parameter | Type | Value |
 | --- | --- | --- |
@@ -97,11 +100,13 @@ HeartLink only *sends* to port 9000. It doesn't listen on 9001, so it runs fine 
 ### Discord
 
 1. Go to <https://discord.com/developers/applications> → **New Application** and name it what friends should see (e.g. "Heart rate").
-2. Optional: under **Rich Presence → Art Assets**, upload a heart picture named `heart`.
-3. Copy the **Application ID**, then in HeartLink go to Discord → **Set up** → paste it into *Application ID* → OK, and switch Discord on.
+2. Copy the **Application ID**, then in HeartLink go to Discord → **Set up** → paste it into *Application ID* → OK, and switch Discord on.
 
 The Discord desktop app must be running. The status shows like "❤ 97 BPM · in VRChat" and updates about every 15 s
-(Discord's limit).
+(Discord's limit). The heart picture comes from [docs/heart.png](docs/heart.png) in this repository through a web link,
+so nothing needs uploading to Discord. Settings → *Image* takes any other `https://` picture link, or the name of an image
+uploaded under Rich Presence → Art Assets. The texts use the same `/heartrate`, `/min`, `/max` placeholders, plus `/game`
+("in VRChat" while VRChat runs).
 
 ---
 
