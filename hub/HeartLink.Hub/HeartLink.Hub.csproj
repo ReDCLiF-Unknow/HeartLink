@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- No designer files: all UI is built in code. -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <AssemblyName>HeartLink</AssemblyName>
+    <RootNamespace>HeartLink.Hub</RootNamespace>
+    <Product>HeartLink</Product>
+    <Description>HeartLink hub: live heart rate from your watch to VRChat and Discord</Description>
+    <Version>0.1.0</Version>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon Condition="Exists('Assets\heartlink.ico')">Assets\heartlink.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HeartLink.Core\HeartLink.Core.csproj" />
+  </ItemGroup>
+</Project>

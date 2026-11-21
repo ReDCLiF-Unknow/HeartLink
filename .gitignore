@@ -1,0 +1,18 @@
+# .NET
+bin/
+obj/
+dist/
+*.user
+.vs/
+
+# Android / Gradle
+watch/.gradle/
+watch/build/
+watch/app/build/
+watch/local.properties
+watch/.idea/
+*.iml
+*.apk
+captures/
+.cxx/
+.kotlin/

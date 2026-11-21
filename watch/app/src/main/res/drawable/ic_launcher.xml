@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round launcher icon: dark circle with a red heart -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:fillColor="#15151B" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
+    <path android:fillColor="#FF4D6D"
+        android:pathData="M24,36.5l-1.8,-1.6C15.8,29.1 11.5,25.2 11.5,20.4c0,-3.9 3.1,-7 7,-7c2.2,0 4.3,1 5.5,2.6c1.2,-1.6 3.3,-2.6 5.5,-2.6c3.9,0 7,3.1 7,7c0,4.8 -4.3,8.7 -10.7,14.5z" />
+</vector>
