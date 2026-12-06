@@ -62,13 +62,25 @@ class HealthServicesSource(context: Context) : HeartSource {
     }
 }
 
-/** Fallback: Android's own heart rate sensor (Sensor.TYPE_HEART_RATE), in case Health Services pauses in the background. */
-class RawSensorSource(context: Context) : HeartSource {
+/**
+ * Android's own heart rate sensor (Sensor.TYPE_HEART_RATE): the default, because it keeps working with the
+ * screen off. With [useWakeUpSensor] it prefers the wake-up variant so the processor can sleep between batches.
+ */
+class RawSensorSource(context: Context, private val useWakeUpSensor: Boolean = true) : HeartSource {
     private val sm = context.getSystemService(SensorManager::class.java)
     private var listener: SensorEventListener? = null
 
+    /** True when the wake-up (batching) sensor is in use, so the processor may sleep between deliveries. */
+    var usingWakeUpSensor = false
+        private set
+
     override fun start(onBpm: (Int) -> Unit, onStatus: (String) -> Unit) {
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+        // A wake-up heart rate sensor (on the Galaxy Watch8: "Samsung HR Batch Sensor") collects readings
+        // in the sensor hub and wakes the processor itself to deliver them, so the app doesn't need to
+        // keep the processor awake. The normal sensor stops delivering once the processor sleeps.
+        val wakeUp = if (useWakeUpSensor) sm.getDefaultSensor(Sensor.TYPE_HEART_RATE, true) else null
+        val sensor = wakeUp ?: sm.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+        usingWakeUpSensor = wakeUp != null
         if (sensor == null) {
             onStatus("No heart rate sensor")
             return
@@ -85,7 +97,11 @@ class RawSensorSource(context: Context) : HeartSource {
 
             override fun onAccuracyChanged(s: Sensor, accuracy: Int) {}
         }
-        if (!sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)) {
+        val ok = if (usingWakeUpSensor)
+            sm.registerListener(l, sensor, 1_000_000, BATCH_LATENCY_US) // ~1 reading/s, delivered every few seconds
+        else
+            sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        if (!ok) {
             Log.w("HeartLink", "registerListener failed")
             onStatus("Sensor busy")
         }
@@ -96,5 +112,10 @@ class RawSensorSource(context: Context) : HeartSource {
     override fun stop() {
         listener?.let { sm.unregisterListener(it) }
         listener = null
+    }
+
+    companion object {
+        /** How long the sensor hub may hold readings before waking the processor. The PC calls the signal lost after 8 s. */
+        const val BATCH_LATENCY_US = 3_000_000
     }
 }

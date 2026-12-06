@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.net.wifi.WifiManager
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -39,13 +38,16 @@ class HeartService : LifecycleService() {
     private var source: HeartSource? = null
     private var connectJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var wifiLock: WifiManager.WifiLock? = null
     private var ongoing: OngoingActivity? = null
 
     @Volatile private var socket: WebSocket? = null
     @Volatile private var authenticated = false
     private var lastSentAt = 0L
     private var lastNotifiedAt = 0L
+    /** True when the wake-up sensor delivers readings in batches and the processor sleeps in between. */
+    private var batching = false
+    /** Short wake lock taken per batch, so the readings are sent before the processor sleeps again. */
+    private var sendLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -86,13 +88,15 @@ class HeartService : LifecycleService() {
             .build()
             .also { it.apply(this) }
 
-        acquireLocks()
         LinkState.streaming.value = true
         LinkState.sent.value = 0
 
-        val src = if (prefs.sensorSource == "raw") RawSensorSource(this) else HealthServicesSource(this)
+        val src = if (prefs.sensorSource == "raw") RawSensorSource(this, useWakeUpSensor = !prefs.keepCpuAwake)
+                  else HealthServicesSource(this)
         source = src
         src.start(onBpm = ::onBpm, onStatus = { LinkState.detail.value = it })
+        batching = src is RawSensorSource && src.usingWakeUpSensor
+        acquireLocks()
 
         connectJob = lifecycleScope.launch { connectLoop(host, prefs.port, token) }
         return START_STICKY
@@ -167,7 +171,13 @@ class HeartService : LifecycleService() {
     private fun onBpm(bpm: Int) {
         LinkState.bpm.value = bpm
         val now = SystemClock.elapsedRealtime()
-        if (now - lastSentAt < 900) return // about one reading per second is plenty
+        if (batching) {
+            // A batch delivers a few seconds of 1/s readings at once: send each, and keep the processor
+            // up just long enough for them to leave over Wi-Fi (a fraction of a second on a home network).
+            sendLock?.acquire(SEND_WAKE_MS)
+        } else {
+            if (now - lastSentAt < 900) return // about one reading per second is plenty
+        }
         lastSentAt = now
         val ws = socket
         if (authenticated && ws != null) {
@@ -227,14 +237,20 @@ class HeartService : LifecycleService() {
         this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     // ---------------------------------------------------------------- locks
+    /**
+     * Battery: Wi-Fi is left in its normal power-saving mode (one small message a second doesn't need
+     * full-power Wi-Fi). The processor sleeps between sensor batches when the wake-up heart rate sensor
+     * is in use; otherwise (no such sensor, Health Services mode, or [Prefs.keepCpuAwake]) it is kept awake,
+     * because the normal sensor stops delivering readings once the processor sleeps.
+     */
     private fun acquireLocks() {
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HeartLink:stream")
+        val pm = getSystemService(PowerManager::class.java)
+        if (batching) {
+            sendLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HeartLink:send").apply { setReferenceCounted(false) }
+            return
+        }
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HeartLink:stream")
             .apply { setReferenceCounted(false); acquire(12 * 60 * 60 * 1000L) }
-        @Suppress("DEPRECATION")
-        wifiLock = getSystemService(WifiManager::class.java)
-            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HeartLink:wifi")
-            .apply { setReferenceCounted(false); acquire() }
     }
 
     override fun onDestroy() {
@@ -246,7 +262,7 @@ class HeartService : LifecycleService() {
         authenticated = false
         wifi.release()
         runCatching { wakeLock?.release() }
-        runCatching { wifiLock?.release() }
+        runCatching { if (sendLock?.isHeld == true) sendLock?.release() }
         LinkState.streaming.value = false
         if (LinkState.conn.value != Conn.NotPaired) LinkState.conn.value = Conn.Stopped
         LinkState.bpm.value = null
@@ -258,6 +274,8 @@ class HeartService : LifecycleService() {
         private const val CHANNEL = "stream"
         private const val NOTIF_ID = 1
         const val ACTION_STOP = "net.heartlink.watch.STOP"
+        /** How long the processor stays up after a batch of readings, so they get sent before it sleeps. */
+        private const val SEND_WAKE_MS = 400L
 
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, HeartService::class.java))

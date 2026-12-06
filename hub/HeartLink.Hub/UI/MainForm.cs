@@ -229,7 +229,7 @@ sealed class MainForm : Form
             {
                 SignalStatus.Live => ($"Live from {device}", Theme.Ok),
                 SignalStatus.Waiting => ($"{device} connected · waiting for heart rate", Theme.Warn),
-                SignalStatus.Lost => ("Signal lost · no data for 5 s", Theme.Warn),
+                SignalStatus.Lost => ($"Signal lost · no data for {HeartState.LostAfter.TotalSeconds:0} s", Theme.Warn),
                 _ => (_engine.Pairing.Devices.Count > 0 ? "Watch not connected · press Start on the watch" : "No watch paired yet · pair one below", Theme.Off),
             };
         }

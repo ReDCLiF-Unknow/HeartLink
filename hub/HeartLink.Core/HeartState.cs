@@ -38,7 +38,11 @@ public sealed record HeartSnapshot(
 /// </summary>
 public sealed class HeartState
 {
-    public static readonly TimeSpan LostAfter = TimeSpan.FromSeconds(5);
+    /// <summary>
+    /// No data for this long means the signal is lost. 8 s, because a watch saving battery may deliver
+    /// its readings in batches every few seconds instead of once a second.
+    /// </summary>
+    public static readonly TimeSpan LostAfter = TimeSpan.FromSeconds(8);
     public static readonly TimeSpan HistoryLength = TimeSpan.FromSeconds(120);
 
     public const int MinBpm = 30;

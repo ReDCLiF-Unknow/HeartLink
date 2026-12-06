@@ -33,7 +33,7 @@ docs/
 | VRChat chatbox BPM (`/chatbox/input`, every 2 s) | hub `VrcOutput` |
 | VRChat avatar parameters + beat trigger (toggle/pulse) for the avatar's heartbeat sound | hub `VrcOutput`, `BeatClock` |
 | Discord status (Rich Presence, every 15 s) | hub `DiscordOutput` |
-| Lost signal after 5 s → outputs clear/hide | hub `HeartState` |
+| Lost signal after 8 s → outputs clear/hide | hub `HeartState` |
 | Tray app, start with Windows | hub `MainForm`, `Autostart` |
 
 Some "later" items are already in: the beat trigger follows **real beat intervals (IBI)** when the watch sends them,
@@ -168,7 +168,10 @@ Later runs don't need `--code`. `http://127.0.0.1:8765/status` shows the hub's l
 
 ## Limits
 
-- **Battery:** continuous heart rate plus Wi-Fi drains the watch. Expect a few hours of streaming.
+- **Battery:** measured on a Galaxy Watch8, streaming drains about 10–12 % per hour (roughly 8 hours from full). Nearly
+  all of it is the heart sensor's light running nonstop, not HeartLink's own work: letting the processor sleep between
+  sensor batches (hidden `keepCpuAwake = false` option) left the watch's total drain unchanged and caused gaps of up to 14 s,
+  so steady readings stay the default. Tap Stop when you don't need it.
 - **Same network:** routers with "AP isolation" / "client isolation" (often guest networks) block the watch from reaching the PC.
 - **Accuracy:** wrist sensors lose the beat during fast arm movement. The hub ignores single spikes and needs two readings to accept a big jump.
 - **Sideloading:** the watch app is installed from Android Studio, not the Play Store.

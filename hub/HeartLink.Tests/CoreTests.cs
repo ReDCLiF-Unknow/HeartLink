@@ -35,12 +35,12 @@ public class HeartStateTests
     }
 
     [Fact]
-    public void Signal_is_lost_after_five_seconds_without_data()
+    public void Signal_is_lost_after_eight_seconds_without_data()
     {
         var s = NewState();
         s.WatchConnected("w");
         s.AddReading(80);
-        _clock.Advance(4.9);
+        _clock.Advance(7.9);
         Assert.Equal(SignalStatus.Live, s.Status);
         _clock.Advance(0.2);
         Assert.Equal(SignalStatus.Lost, s.Status);

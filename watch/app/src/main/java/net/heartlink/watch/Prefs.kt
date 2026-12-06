@@ -32,6 +32,16 @@ class Prefs(context: Context) {
         get() = p.getString("sensor", "raw") ?: "raw"
         set(v) = p.edit().putString("sensor", v).apply()
 
+    /**
+     * Keep the processor awake while streaming (a partial wake lock) and read the normal heart rate sensor:
+     * steady readings every second. Off uses the wake-up batching sensor instead, which lets the processor
+     * sleep. Measured on a Galaxy Watch8 on 2026-12-06: off left the whole watch's drain unchanged (the heart
+     * sensor itself dominates, about 10-12 %/h either way) but caused gaps of up to 14 s, so on is the default.
+     */
+    var keepCpuAwake: Boolean
+        get() = p.getBoolean("keepCpuAwake", true)
+        set(v) = p.edit().putBoolean("keepCpuAwake", v).apply()
+
     var keepScreenOn: Boolean
         get() = p.getBoolean("keepScreenOn", false)
         set(v) = p.edit().putBoolean("keepScreenOn", v).apply()
